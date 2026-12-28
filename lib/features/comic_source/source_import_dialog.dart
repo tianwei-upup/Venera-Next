@@ -333,7 +333,7 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
                 children: [
                   if (preview == null) ...[
                     Text(
-                      'Paste a link or contents, or choose a JS/JSON file. The source type will be detected automatically.'
+                      'Paste a GitHub repository, source link or contents, or choose a JS/JSON file.'
                           .tl,
                     ),
                     const SizedBox(height: 16),

@@ -6,6 +6,7 @@ enum SourceFailureCode {
   unavailableRepository('Unable to load repository.'),
   invalidCatalog('The address must return a source list in JSON format.'),
   invalidImport('Expected a source script (JS) or a source list (JSON).'),
+  scanTooLarge('More than 300 JS files. Choose a smaller GitHub folder.'),
   emptyCatalog('The repository contains no usable source entries.'),
   missingName('Enter a repository name.'),
   duplicateRepository('This repository address has already been added.'),

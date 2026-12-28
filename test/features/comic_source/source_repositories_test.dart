@@ -1,3 +1,4 @@
+import 'package:venera_next/features/comic_source/source_import.dart';
 import 'package:venera_next/features/comic_source/source_failure.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -755,6 +756,76 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('GitHub subscriptions', () {
+    const repo = 'https://github.com/example/sources';
+    const raw = 'https://raw.githubusercontent.com/example/sources';
+    late Dio dio;
+    final responses = <String, String>{};
+    final requests = <String>[];
+
+    setUp(() {
+      responses.clear();
+      requests.clear();
+      dio = Dio();
+      addTearDown(dio.close);
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final url = options.uri.toString();
+          requests.add(url);
+          handler.resolve(Response<String>(
+            requestOptions: options,
+            statusCode: responses.containsKey(url) ? 200 : 404,
+            data: responses[url],
+          ));
+        },
+      ));
+    });
+
+    test('prefers the raw index and keeps a moving subscription', () async {
+      responses['$raw/HEAD/index.json'] =
+          '[{"key":"a","name":"A","version":"1.0.0","fileName":"lib/a.js"}]';
+      final preview = await SourceImportPreview.fromUrl(
+        '$repo.git/',
+        client: dio,
+      );
+      expect(preview.url, repo);
+      expect(preview.catalog!.entries.single.url, '$raw/HEAD/lib/a.js');
+      expect(requests, hasLength(1));
+      expect(SourceRepositories.normalizeUrl('$repo/blob/main/a.js#L3'),
+          '$raw/main/a.js');
+    });
+
+    test('rescans a folder and detects an updated nested source', () async {
+      const folder = '$repo/tree/master/js';
+      const target = '$raw/master/js/sub/a.js';
+      responses['https://api.github.com/repos/example/sources/git/trees/master?recursive=1'] =
+          jsonEncode({'tree': [
+            for (final path in ['js/sub/a.js', 'js/utils.js', 'other.js'])
+              {'type': 'blob', 'path': path},
+          ]});
+      responses['$raw/master/js/utils.js'] = 'throw Error("never execute")';
+      String script(String v) =>
+          "class A extends ComicSource { name = 'A'; key = 'a'; version = '$v'; }";
+      responses[target] = script('1.0.0');
+      final preview = await SourceImportPreview.fromUrl(folder, client: dio);
+      expect(preview.catalog!.entries.single.url, target);
+      expect(preview.catalog!.skipped, ['js/utils.js']);
+      final store = SourceRepositories(client: dio);
+      final saved = await store.prepareSave(
+        name: preview.name,
+        url: preview.url!,
+        catalogContents: preview.contents,
+      ).save();
+      appdata.settings['comicSourceOrigins'] = {
+        'a': {'kind': 'repository', 'repositoryId': saved.id, 'url': target},
+      };
+      responses[target] = script('1.2.0');
+      final result = await store.checkUpdates([_source('a')]);
+      expect(result.updates, {'a': '1.2.0'});
+      expect(await store.updateUrl(_source('a')), target);
     });
   });
 

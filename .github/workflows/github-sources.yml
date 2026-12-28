@@ -1,0 +1,77 @@
+name: GitHub Sources APK
+on:
+  push:
+    branches: [feature/github-source-subscriptions]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    if: github.repository == 'tianwei-upup/Venera-Next'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          architecture: x64
+          cache: true
+      - name: 准备 Rust 工具链
+        run: |
+          python3 .github/scripts/prepare_rust_toolchain.py \
+            --target aarch64-linux-android \
+            --target armv7-linux-androideabi \
+            --target x86_64-linux-android
+      - uses: actions/setup-java@v6
+        with:
+          distribution: oracle
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+      - name: 准备临时 Android Debug 签名
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore android/debug.keystore \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+          printf '%s\n' \
+            'storePassword=android' \
+            'keyPassword=android' \
+            'keyAlias=androiddebugkey' \
+            'storeFile=../debug.keystore' \
+            > android/key.properties
+      - run: flutter pub get --enforce-lockfile
+      - name: Verify source preview and subscription updates
+        run: flutter test test/features/comic_source/source_repositories_test.dart
+      - name: Build standalone mobile APK
+        run: |
+          sed -i '/^        mobile {$/a\            applicationIdSuffix ".githubsources"' android/app/build.gradle
+          sed -i 's/android:label="VeneraNext"/android:label="VeneraNext GitHub"/' android/app/src/main/AndroidManifest.xml
+          flutter build apk --release --flavor mobile
+      - name: Verify APK signatures and package IDs
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in build/app/outputs/apk/mobile/release/*.apk; do
+            "$tools/apksigner" verify "$apk"
+            "$tools/aapt" dump badging "$apk" | grep "^package: name='com.github.cyrilpeng.veneranext.githubsources'"
+            sha256sum "$apk"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VeneraNext-ARM64
+          if-no-files-found: error
+          path: build/app/outputs/apk/mobile/release/*-android-arm64-v8a.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VeneraNext-Universal
+          if-no-files-found: error
+          path: build/app/outputs/apk/mobile/release/*-android.apk

@@ -13,6 +13,7 @@ import 'package:venera_next/network/app_dio.dart';
 import 'parser.dart';
 import 'source.dart';
 import 'source_text_request.dart';
+import 'github_source.dart';
 
 class SourceRepository {
   const SourceRepository({
@@ -225,7 +226,8 @@ class SourceRepositories extends ChangeNotifier {
         uri.host.isEmpty) {
       throw const SourceFailure(SourceFailureCode.invalidUrl);
     }
-    return uri.removeFragment().toString();
+    final url = uri.removeFragment().toString();
+    return GitHubSource.parse(url)?.url ?? GitHubSource.rawFile(url);
   }
 
   Future<SourceCatalog> load(
@@ -235,6 +237,15 @@ class SourceRepositories extends ChangeNotifier {
     CancelToken? cancelToken,
   }) async {
     final base = Uri.parse(normalizeUrl(repository.url));
+    final github = GitHubSource.parse(base.toString());
+    if (github != null) {
+      final result = await github.fetch(
+        client: client ?? _client,
+        createClient: createClient,
+        cancelToken: cancelToken,
+      );
+      return parseCatalog(result.contents, baseUrl: result.base);
+    }
     final response = await readSourceText(
       base.toString(),
       client: client ?? _client,

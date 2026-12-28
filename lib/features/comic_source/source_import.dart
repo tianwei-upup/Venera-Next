@@ -8,6 +8,7 @@ import 'package:venera_next/network/app_dio.dart';
 import 'parser.dart' show sourceClassName;
 import 'source_repositories.dart';
 import 'source_text_request.dart';
+import 'github_source.dart';
 
 class SourceImportNeedsBaseUrl implements Exception {
   @override
@@ -95,6 +96,23 @@ class SourceImportPreview {
     CancelToken? cancelToken,
   }) async {
     url = SourceRepositories.normalizeUrl(url);
+    final github = GitHubSource.parse(url);
+    if (github != null) {
+      final result = await github.fetch(
+        client: client,
+        createClient: createClient,
+        cancelToken: cancelToken,
+      );
+      return SourceImportPreview(
+        contents: result.contents,
+        name: github.name,
+        url: github.url,
+        catalog: SourceRepositories.parseCatalog(
+          result.contents,
+          baseUrl: result.base,
+        ),
+      );
+    }
     final response = await readSourceText(
       url,
       client: client,

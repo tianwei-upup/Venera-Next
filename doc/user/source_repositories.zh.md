@@ -16,7 +16,7 @@ English: [Source repositories](source_repositories.en.md)
 
 粘贴或导入本地 JSON 列表时，如果条目使用相对脚本路径，应用会要求补充“原始来源列表地址”。该地址只用于解析路径，不会把本地列表保存为在线仓库；要保存仓库，请直接通过列表链接加载。使用绝对 HTTP(S) 脚本地址的本地列表无需补充地址。
 
-脚本链接应返回原始 JavaScript，列表链接应返回 JSON 数组，不能使用 GitHub 文件展示页。编写和发布规则见[漫画源编写指南](../api/comic_source.zh.md#7-发布脚本与源仓库)。
+支持公开 GitHub 仓库首页、.git 地址、分支目录（tree）和文件页（blob）。仓库首页跟随默认分支，优先读取所选目录的 index.json。缺少索引时会递归扫描最多 300 个 JS 文件，从 ComicSource 子类的字符串字段读取 name、key、version，不运行脚本。动态生成字段的源请由作者提供索引。勾选“保存为来源仓库”并安装，之后检查更新会重新读取索引或扫描文件，按 key 和版本号判断更新。其他站点的脚本链接应返回原始 JavaScript，列表链接应返回 JSON 数组。编写和发布规则见[漫画源编写指南](../api/comic_source.zh.md#7-发布脚本与源仓库)。
 
 ## 连续安装与任务进度
 
