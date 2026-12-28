@@ -50,7 +50,23 @@ jobs:
             'storeFile=../debug.keystore' \
             > android/key.properties
       - run: flutter pub get --enforce-lockfile
+      - name: Build QuickJS for the Linux subscription tests
+        run: |
+          python3 - <<'PY'
+          import sys, subprocess
+          from pathlib import Path
+          sys.path.insert(0, '.github/scripts')
+          from prepare_linux_test_libraries import package_paths
+          roots = package_paths(Path('.dart_tool/package_config.json'))
+          subprocess.run(['cmake', '-S', '.github/scripts/native_test_libraries',
+                          '-B', 'build/test-native', '-DCMAKE_BUILD_TYPE=Release',
+                          *[f'-D{k.upper()}_ROOT={v}' for k, v in roots.items()]], check=True)
+          PY
+          cmake --build build/test-native --target flutter_qjs_plugin --parallel 2
       - name: Verify source preview and subscription updates
+        timeout-minutes: 5
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/test-native/lib
         run: flutter test test/features/comic_source/{source_repositories,source_import,source_installation,source_update_ownership}_test.dart
       - name: Build standalone mobile APK
         run: |
