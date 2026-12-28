@@ -51,18 +51,18 @@ jobs:
             > android/key.properties
       - run: flutter pub get --enforce-lockfile
       - name: Verify source preview and subscription updates
-        run: flutter test test/features/comic_source/source_repositories_test.dart
+        run: flutter test test/features/comic_source/{source_repositories,source_import,source_installation,source_update_ownership}_test.dart
       - name: Build standalone mobile APK
         run: |
-          sed -i '/^        mobile {$/a\            applicationIdSuffix ".githubsources"' android/app/build.gradle
-          sed -i 's/android:label="VeneraNext"/android:label="VeneraNext GitHub"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/^        mobile {$/a\            applicationIdSuffix ".githubapi"' android/app/build.gradle
+          sed -i 's/android:label="VeneraNext"/android:label="VeneraNext GitHub API"/' android/app/src/main/AndroidManifest.xml
           flutter build apk --release --flavor mobile
       - name: Verify APK signatures and package IDs
         run: |
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           for apk in build/app/outputs/apk/mobile/release/*.apk; do
             "$tools/apksigner" verify "$apk"
-            "$tools/aapt" dump badging "$apk" | grep "^package: name='com.github.cyrilpeng.veneranext.githubsources'"
+            "$tools/aapt" dump badging "$apk" | grep "^package: name='com.github.cyrilpeng.veneranext.githubapi'"
             sha256sum "$apk"
           done
       - uses: actions/upload-artifact@v7

@@ -798,6 +798,33 @@ void main() {
           '$raw/main/a.js');
     });
 
+    test('raw connection reset uses GitHub API for index and script', () async {
+      const api = 'https://api.github.com/repos/example/sources/contents';
+      responses['$api/index.json?ref=HEAD'] =
+          '[{"key":"a","name":"A","version":"1.0.0","fileName":"lib/a.js"}]';
+      responses['$api/lib/a.js?ref=HEAD'] = 'class A extends ComicSource {}';
+      dio.interceptors.insert(0, InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.uri.host == 'raw.githubusercontent.com') {
+            handler.reject(DioException(
+              requestOptions: options,
+              error: 'Connection reset by peer',
+            ));
+            return;
+          }
+          expect(options.headers['Accept'], 'application/vnd.github.raw+json');
+          handler.next(options);
+        },
+      ));
+      final preview = await SourceImportPreview.fromUrl(repo, client: dio);
+      final entry = preview.catalog!.entries.single;
+      expect(entry.url, '$raw/HEAD/lib/a.js');
+      final script = await SourceImportPreview.fromUrl(entry.url, client: dio);
+      expect(script.url, entry.url);
+      expect(script.name, 'A');
+      expect(requests, ['$api/index.json?ref=HEAD', '$api/lib/a.js?ref=HEAD']);
+    });
+
     test('rescans a folder and detects an updated nested source', () async {
       const folder = '$repo/tree/master/js';
       const target = '$raw/master/js/sub/a.js';

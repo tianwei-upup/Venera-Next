@@ -8,6 +8,7 @@ import 'package:venera_next/network/app_dio.dart';
 import 'comic_source_manager.dart';
 import 'source.dart';
 import 'source_repositories.dart';
+import 'source_text_request.dart';
 
 /// Source updates shared by interactive and headless callers.
 /// Presentation owns dialogs; the service owns request and commit lifetimes.
@@ -120,13 +121,10 @@ class SourceUpdateService {
         );
         if (token.isCancelled) throw token.cancelError!;
         _validateTarget(manager, target);
-        final res = await dio.get<String>(
+        final res = await readSourceText(
           url,
+          client: dio,
           cancelToken: token,
-          options: Options(
-            responseType: ResponseType.plain,
-            headers: {'cache-time': 'no'},
-          ),
         );
         if (token.isCancelled) throw token.cancelError!;
         await manager.replaceScript(

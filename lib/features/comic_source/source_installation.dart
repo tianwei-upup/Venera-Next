@@ -11,6 +11,7 @@ import 'package:venera_next/network/owned_dio_client.dart';
 
 import 'comic_source_manager.dart';
 import 'source_repositories.dart';
+import 'source_text_request.dart';
 import 'source_mutation_failure.dart';
 import 'parser.dart';
 
@@ -424,13 +425,10 @@ class SourceInstallations implements Listenable {
       } else {
         client = OwnedDioClient(_createClient());
         if (token.isCancelled) return;
-        final response = await client.dio.get<String>(
+        final response = await readSourceText(
           task.url!,
+          client: client.dio,
           cancelToken: token,
-          options: Options(
-            responseType: ResponseType.plain,
-            headers: {'cache-time': 'no'},
-          ),
           onReceiveProgress: (received, total) {
             if (task._attempt != attempt || token.isCancelled) return;
             // Notify at most once per percentage point for ordinary responses.

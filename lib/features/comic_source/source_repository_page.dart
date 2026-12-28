@@ -270,13 +270,13 @@ class _RepositoryEditorState extends SettingsSaveState<_RepositoryEditor> {
                 keyboardType: TextInputType.url,
                 autocorrect: false,
                 decoration: const InputDecoration(
-                  hintText: 'https://example.com/index.json',
+                  hintText: 'https://github.com/owner/repo',
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Use the JSON source list address, not a single script link.'.tl,
+              'Enter a GitHub repository, folder or JSON source list URL.'.tl,
             ),
             if (widget.repository != null)
               Padding(
